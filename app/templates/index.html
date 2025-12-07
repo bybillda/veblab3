@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Обработка изображений</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script>
+        function refreshCaptcha() {
+            fetch('/refresh-captcha', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+            })
+            .then(response => response.json())
+            .then(data => {
+                // Обновляем отображение капчи
+                const captchaElement = document.querySelector('.captcha-text');
+                if (captchaElement) {
+                    captchaElement.textContent = data.captcha;
+                }
+                // Очищаем поле ввода
+                const captchaInput = document.querySelector('input[name="captcha"]');
+                if (captchaInput) {
+                    captchaInput.value = '';
+                }
+            })
+            .catch(error => {
+                console.error('Error refreshing captcha:', error);
+            });
+        }
+
+        // Автоматически обновляем капчу при загрузке страницы
+        document.addEventListener('DOMContentLoaded', function() {
+            // Очищаем поле капчи при обновлении страницы
+            const captchaInput = document.querySelector('input[name="captcha"]');
+            if (captchaInput) {
+                captchaInput.value = '';
+            }
+        });
+    </script>
+</head>
+<body>
+    <div class="container">
+        <h1>Обработка изображений</h1>
+        <p class="subtitle">Добавление рамки и анализ цветов</p>
+
+        <form method="POST" enctype="multipart/form-data" class="form-container" id="uploadForm">
+            <fieldset>
+                <legend>Загрузка изображения</legend>
+
+                <div class="form-group">
+                    <label for="image">Выберите изображение:</label>
+                    <input type="file" id="image" name="image" accept="image/*" required>
+                    <small>Максимальный размер: 5MB. Форматы: PNG, JPG, JPEG, GIF, BMP</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="border_width">Ширина рамки (пиксели):</label>
+                    <input type="range" id="border_width" name="border_width"
+                           min="1" max="100" value="20" oninput="document.getElementById('borderValue').textContent = this.value + 'px'">
+                    <span id="borderValue" style="font-weight: bold;">20px</span>
+                </div>
+
+                <div class="form-group">
+                    <label for="border_color">Цвет рамки:</label>
+                    <input type="color" id="border_color" name="border_color"
+                           value="#FF0000" style="width: 60px; height: 40px;">
+                </div>
+
+                <div class="form-group captcha-group">
+                    <label>Капча:
+                        <span class="captcha-text" style="font-family: monospace; font-size: 1.2em; letter-spacing: 3px; background: #f0f0f0; padding: 5px 10px; border-radius: 4px;">
+                            {{ captcha_text }}
+                        </span>
+                    </label>
+                    <div style="display: flex; gap: 10px; margin-top: 5px;">
+                        <input type="text" name="captcha" placeholder="Введите капчу" required
+                               style="text-transform: uppercase; flex-grow: 1;">
+                        <button type="button" onclick="refreshCaptcha()" class="btn-refresh">
+                            ↻ Обновить
+                        </button>
+                    </div>
+                    <small>Введите символы с картинки выше (регистр не важен)</small>
+                </div>
+
+                <button type="submit" class="btn">Обработать изображение</button>
+            </fieldset>
+        </form>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">
+                        {{ message }}
+                        {% if category == 'danger' and 'капч' in message|lower %}
+                            <br><small>Попробуйте ввести новые символы</small>
+                        {% endif %}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% if result_image or histogram_image %}
+        <div class="results-container">
+            <fieldset>
+                <legend>Результаты обработки</legend>
+
+                <div class="results-grid">
+                    {% if result_image %}
+                    <div class="result-item">
+                        <h3>Изображение с рамкой</h3>
+                        <img src="{{ url_for('static', filename=result_image) }}"
+                             alt="Результат" class="result-image">
+                        <p><a href="{{ url_for('static', filename=result_image) }}" download class="download-link">
+                            ⬇ Скачать изображение
+                        </a></p>
+                    </div>
+                    {% endif %}
+
+                    {% if histogram_image %}
+                    <div class="result-item">
+                        <h3>Гистограмма цветов</h3>
+                        <img src="{{ histogram_image }}"
+                             alt="Гистограмма" class="result-image">
+                        <p><em>Распределение красного, зеленого и синего каналов</em></p>
+                    </div>
+                    {% endif %}
+                </div>
+            </fieldset>
+        </div>
+        {% endif %}
+
+        <footer>
+        </footer>
+    </div>
+</body>
+</html>
